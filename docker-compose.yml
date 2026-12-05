@@ -3,6 +3,13 @@ services:
     image: postgres:16-alpine
     container_name: who-is-losing-today-db
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3m
+      timeout: 30s
+      retries: 5
+      start_period: 5m
+      start_interval: 10s
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -11,7 +18,7 @@ services:
     volumes:
       - /srv/storage/docker/who-is-losing-today/postgres:/var/lib/postgresql/data
     networks:
-      - storage_default
+      - app-data
 
   who-is-losing-today-web:
     build:
@@ -19,6 +26,15 @@ services:
       dockerfile: Dockerfile
     container_name: who-is-losing-today-web
     restart: unless-stopped
+    labels:
+      - autoheal=true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 3m
+      timeout: 30s
+      retries: 5
+      start_period: 5m
+      start_interval: 10s
     environment:
       DATABASE_URL: 'postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@who-is-losing-today-db:5432/${POSTGRES_DB}?schema=public'
       DIRECT_URL: 'postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@who-is-losing-today-db:5432/${POSTGRES_DB}?schema=public'
@@ -32,20 +48,30 @@ services:
     depends_on:
       - who-is-losing-today-db
     networks:
-      - storage_default
+      - public-app
+      - app-data
 
   cloudflared:
-    image: cloudflare/cloudflared:2026.10.3
+    image: cloudflare/cloudflared:2026.12.0
     container_name: cloudflared-tunnel
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "localhost:20241", "ready"]
+      interval: 3m
+      timeout: 30s
+      retries: 5
+      start_period: 5m
+      start_interval: 10s
     command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
     networks:
-      - storage_default
+      - public-app
 
   who-is-losing-today-backup:
     image: prodrigestivill/postgres-backup-local:16-alpine
     container_name: who-is-losing-today-backup
     restart: unless-stopped
+    labels:
+      - autoheal=true
     environment:
       POSTGRES_HOST: who-is-losing-today-db
       POSTGRES_DB: ${POSTGRES_DB}
@@ -61,8 +87,10 @@ services:
     depends_on:
       - who-is-losing-today-db
     networks:
-      - storage_default
+      - app-data
 
 networks:
-  storage_default:
+  public-app:
+    external: true
+  app-data:
     external: true
