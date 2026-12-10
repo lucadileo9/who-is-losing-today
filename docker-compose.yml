@@ -31,6 +31,8 @@ services:
     restart: unless-stopped
     labels:
       - autoheal=true
+      # Immagine costruita in locale: non esiste su Docker Hub, WUD non deve cercarla
+      - wud.watch=false
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
       interval: 3m
