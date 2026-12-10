@@ -1,8 +1,11 @@
 services:
   who-is-losing-today-db:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     container_name: who-is-losing-today-db
     restart: unless-stopped
+    labels:
+      # WUD segnala solo le versioni minori della 16: un salto di versione maggiore richiede una migrazione dei dati
+      - wud.tag.include=^16\.\d+-alpine$$
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 3m
@@ -72,6 +75,10 @@ services:
     restart: unless-stopped
     labels:
       - autoheal=true
+      # Deve restare alla stessa versione maggiore del database. L'immagine pubblica solo 16-alpine, ricostruita
+      # nel tempo: WUD ignora le altre maggiori e segnala le ricostruzioni confrontando il digest
+      - wud.tag.include=^16-alpine$$
+      - wud.watch.digest=true
     environment:
       POSTGRES_HOST: who-is-losing-today-db
       POSTGRES_DB: ${POSTGRES_DB}
